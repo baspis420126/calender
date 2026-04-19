@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0e0d">
+<title>カレンダー</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#f4f2ee;--surface:#ffffff;--surface2:#eceae5;
+  --border:#dedad2;--border2:#c8c4bc;
+  --text:#1c1a17;--text-sub:#6b6860;--text-light:#b0ada8;
+  --accent:#2b5ce6;--accent-bg:#e6ecfd;
+  --sun:#c0392b;--sun-bg:#fdecea;--sat:#1a6ba8;--sat-bg:#e3f0fa;
+  --today-fill:#1c1a17;--today-text:#f4f2ee;--holiday:#c0392b;
+  --sh:0 1px 8px rgba(0,0,0,0.08);--sh2:0 4px 24px rgba(0,0,0,0.14);
+  --r:14px;--r2:10px;--r3:7px;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+[data-theme=dark]{
+  --bg:#0f0e0d;--surface:#1a1917;--surface2:#232220;
+  --border:#2e2c29;--border2:#3e3c38;
+  --text:#f0ede8;--text-sub:#7a786f;--text-light:#3a3830;
+  --accent:#4d82f5;--accent-bg:#162040;
+  --sun:#e05040;--sun-bg:#2e1210;--sat:#4a9ad4;--sat-bg:#0a1e30;
+  --today-fill:#f0ede8;--today-text:#0f0e0d;--holiday:#e05040;
+}
+[data-theme=green]{
+  --bg:#f0f5f1;--surface:#fff;--surface2:#e6f0e8;
+  --border:#c4d9c8;--border2:#a8c8ae;
+  --text:#172218;--text-sub:#4a6b4e;--text-light:#a8c8ae;
+  --accent:#2e7d32;--accent-bg:#c8e6c9;
+  --today-fill:#172218;--today-text:#f0f5f1;
+}
+[data-theme=indigo]{
+  --bg:#f0f1f8;--surface:#fff;--surface2:#e8eaf6;
+  --border:#c5c8e8;--border2:#a8abdc;
+  --text:#16183a;--text-sub:#4a4c80;--text-light:#a8abdc;
+  --accent:#3949ab;--accent-bg:#c5cae9;
+  --today-fill:#16183a;--today-text:#f0f1f8;
+}
+
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;}
+
+.app-shell{display:flex;flex-direction:column;height:100%;padding-top:var(--safe-top);padding-bottom:var(--safe-bot);}
+
+/* TOP HEADER */
+.top-header{
+  display:flex;align-items:center;gap:8px;padding:10px 14px 8px;
+  background:var(--bg);flex-shrink:0;position:relative;z-index:10;
+}
+.header-title{font-family:'DM Mono',monospace;font-size:1.1rem;font-weight:500;flex:1;}
+.hbtn{
+  width:36px;height:36px;border-radius:var(--r3);border:1px solid var(--border);
+  background:var(--surface);color:var(--text);cursor:pointer;font-size:1rem;
+  display:flex;align-items:center;justify-content:center;transition:background .15s;flex-shrink:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.hbtn:hover,.hbtn:active{background:var(--surface2);}
+
+/* SEARCH */
+.search-bar{padding:0 14px 10px;flex-shrink:0;display:none;}
+.search-bar.open{display:block;}
+.search-inner{position:relative;}
+.search-input{
+  width:100%;height:38px;border:1px solid var(--border);border-radius:var(--r2);
+  background:var(--surface);color:var(--text);font-family:'Noto Sans JP',sans-serif;
+  font-size:.88rem;padding:0 12px 0 36px;outline:none;transition:border-color .15s;
+  appearance:none;
+  -webkit-appearance:none;
+}
+.search-input:focus{border-color:var(--accent);}
+.si-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:.85rem;color:var(--text-sub);pointer-events:none;}
+.search-results{
+  position:absolute;top:calc(100% + 4px);left:0;right:0;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);
+  box-shadow:var(--sh2);z-index:200;max-height:220px;overflow-y:auto;display:none;
+}
+.search-results.open{display:block;}
+.sr-item{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .1s;}
+.sr-item:last-child{border-bottom:none;}
+.sr-item:active{background:var(--surface2);}
+.sr-title{font-size:.85rem;font-weight:500;}
+.sr-date{font-size:.74rem;color:var(--text-sub);margin-top:2px;}
+
+/* SCROLL */
+.scroll-area{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;}
+.scroll-inner{padding:0 12px 16px;}
+
+/* NAV */
+.nav-row{display:flex;align-items:center;gap:6px;padding:4px 0 10px;}
+.nav-btn{
+  width:32px;height:32px;border:1px solid var(--border);border-radius:var(--r3);
+  background:var(--surface);color:var(--text);cursor:pointer;font-size:1rem;
+  display:flex;align-items:center;justify-content:center;transition:background .1s;flex-shrink:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.nav-btn:active{background:var(--surface2);}
+.month-label{font-family:'DM Mono',monospace;font-size:1.1rem;font-weight:500;flex:1;text-align:center;}
+.today-pill{
+  height:30px;padding:0 12px;border:1px solid var(--border);border-radius:20px;
+  background:var(--surface);color:var(--text-sub);cursor:pointer;font-size:.78rem;
+  font-family:'Noto Sans JP',sans-serif;transition:background .1s,color .1s;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+}
+.today-pill:active{background:var(--surface2);color:var(--text);}
+
+/* VIEW TABS */
+.view-tabs{display:flex;border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:12px;background:var(--surface);}
+.vtab{
+  flex:1;height:34px;border:none;background:transparent;color:var(--text-sub);
+  cursor:pointer;font-size:.8rem;font-family:'Noto Sans JP',sans-serif;
+  transition:background .1s,color .1s;-webkit-tap-highlight-color:transparent;
+}
+.vtab.active{background:var(--accent);color:#fff;font-weight:500;}
+
+/* CALENDAR */
+.cal-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  box-shadow:var(--sh);padding:12px;margin-bottom:12px;
+}
+.dow-row{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:6px;}
+.dow-lbl{text-align:center;font-size:.7rem;font-weight:500;padding:3px 0;color:var(--text-sub);}
+.dow-lbl.s{color:var(--sun);}
+.dow-lbl.sa{color:var(--sat);}
+.days-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}
+.dc{
+  aspect-ratio:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-start;padding-top:5px;border-radius:var(--r3);
+  cursor:pointer;position:relative;transition:background .1s;
+  -webkit-tap-highlight-color:transparent;user-select:none;
+}
+.dc:active{background:var(--surface2);}
+.dc.other .dn{color:var(--text-light);}
+.dc.sun-c .dn{color:var(--sun);}
+.dc.sat-c .dn{color:var(--sat);}
+.dc.tod{background:var(--today-fill);}
+.dc.tod .dn{color:var(--today-text);font-weight:700;}
+.dc.tod.sun-c .dn,.dc.tod.sat-c .dn{color:var(--today-text);}
+.dc.tod:active{opacity:.85;}
+.dc.sel:not(.tod){background:var(--accent-bg);}
+.dc.sel:not(.tod) .dn{color:var(--accent);font-weight:500;}
+.dn{font-size:.85rem;line-height:1;}
+.edots{display:flex;gap:2px;margin-top:3px;flex-wrap:wrap;justify-content:center;max-width:90%;}
+.edot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.holi-mark{position:absolute;top:3px;right:3px;width:4px;height:4px;border-radius:50%;background:var(--holiday);}
+
+/* WEEK VIEW */
+.week-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  box-shadow:var(--sh);overflow:hidden;margin-bottom:12px;display:none;
+}
+.week-card.open{display:block;}
+.week-head{display:grid;grid-template-columns:44px repeat(7,1fr);border-bottom:1px solid var(--border);}
+.wh-time{width:44px;}
+.wh-day{text-align:center;font-size:.72rem;padding:6px 2px;border-left:1px solid var(--border);}
+.wh-day.wh-tod{background:var(--today-fill);color:var(--today-text);}
+.week-body{display:grid;grid-template-columns:44px repeat(7,1fr);max-height:320px;overflow-y:auto;}
+.wtime-col{display:flex;flex-direction:column;}
+.wtime-slot{
+  height:36px;font-size:.65rem;color:var(--text-light);text-align:right;padding-right:6px;
+  display:flex;align-items:flex-start;padding-top:2px;justify-content:flex-end;
+  border-bottom:1px solid var(--border);
+}
+.wday-col{border-left:1px solid var(--border);display:flex;flex-direction:column;position:relative;}
+.whour{height:36px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;position:relative;}
+.whour:active{background:var(--accent-bg);}
+.wev{
+  position:absolute;left:1px;right:1px;border-radius:4px;padding:1px 4px;
+  font-size:.62rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#fff;z-index:1;
+}
+
+/* DAY CARD */
+.day-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  box-shadow:var(--sh);padding:14px;margin-bottom:12px;
+}
+.day-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:6px;}
+.day-card-date{font-family:'DM Mono',monospace;font-size:.9rem;font-weight:500;}
+.day-card-holi{font-size:.72rem;background:var(--sun-bg);color:var(--sun);padding:2px 8px;border-radius:20px;font-weight:500;}
+.add-ev-btn{
+  height:30px;padding:0 12px;border:1px dashed var(--border2);border-radius:20px;
+  background:transparent;color:var(--text-sub);cursor:pointer;font-size:.78rem;
+  font-family:'Noto Sans JP',sans-serif;transition:all .15s;-webkit-tap-highlight-color:transparent;
+}
+.add-ev-btn:active{border-color:var(--accent);color:var(--accent);background:var(--accent-bg);}
+.ev-list{display:flex;flex-direction:column;gap:6px;}
+.ev-item{
+  display:flex;align-items:flex-start;gap:8px;padding:10px;border-radius:var(--r3);
+  background:var(--surface2);border:1px solid var(--border);cursor:pointer;
+  transition:border-color .15s;-webkit-tap-highlight-color:transparent;
+}
+.ev-item:active{border-color:var(--border2);}
+.ev-bar{width:3px;border-radius:2px;flex-shrink:0;align-self:stretch;min-height:20px;}
+.ev-body{flex:1;min-width:0;}
+.ev-title{font-size:.85rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ev-meta{font-size:.72rem;color:var(--text-sub);margin-top:2px;}
+.ev-note{font-size:.72rem;color:var(--text-sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ev-del{
+  width:22px;height:22px;border:none;background:transparent;color:var(--text-light);
+  cursor:pointer;font-size:.9rem;border-radius:4px;transition:background .1s,color .1s;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.ev-del:active{background:var(--sun-bg);color:var(--sun);}
+.no-ev{text-align:center;padding:16px 0;color:var(--text-sub);font-size:.82rem;}
+
+/* SECTION CARD */
+.section-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  box-shadow:var(--sh);padding:14px;margin-bottom:12px;
+}
+.section-label{font-size:.7rem;font-weight:500;color:var(--text-sub);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;}
+.up-list{display:flex;flex-direction:column;}
+.up-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);}
+.up-item:last-child{border-bottom:none;}
+.up-badge{font-family:'DM Mono',monospace;font-size:.68rem;color:var(--text-sub);min-width:36px;padding-top:2px;}
+.up-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0;}
+.up-info{flex:1;}
+.up-title{font-size:.82rem;font-weight:500;}
+.up-time{font-size:.7rem;color:var(--text-sub);}
+
+/* THEME SWATCHES */
+.theme-swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.swatch{
+  width:30px;height:30px;border-radius:50%;cursor:pointer;
+  border:2px solid transparent;transition:transform .15s,border-color .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.swatch:active{transform:scale(1.1);}
+.swatch.active{border-color:var(--text);}
+
+/* BOTTOM NAV */
+.bottom-nav{
+  flex-shrink:0;background:var(--surface);border-top:1px solid var(--border);
+  padding:8px 0 calc(8px + var(--safe-bot));display:none;position:relative;z-index:10;
+}
+.bnav-items{display:flex;}
+.bnav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  cursor:pointer;padding:4px 0;color:var(--text-sub);font-size:.65rem;font-weight:500;
+  transition:color .15s;border:none;background:transparent;
+  font-family:'Noto Sans JP',sans-serif;-webkit-tap-highlight-color:transparent;
+}
+.bnav-item.active{color:var(--accent);}
+.bnav-icon{font-size:1.25rem;line-height:1;}
+
+/* FAB */
+.fab{
+  position:fixed;bottom:calc(72px + var(--safe-bot));right:16px;
+  width:52px;height:52px;border-radius:50%;background:var(--accent);border:none;
+  color:#fff;font-size:1.5rem;cursor:pointer;box-shadow:0 4px 16px rgba(43,92,230,.4);
+  display:none;align-items:center;justify-content:center;z-index:50;
+  transition:transform .15s;-webkit-tap-highlight-color:transparent;
+}
+.fab:active{transform:scale(.92);}
+
+/* PANELS (mobile) */
+.m-panel{
+  display:none;position:fixed;inset:0;background:var(--bg);z-index:100;
+  overflow-y:auto;padding:16px;
+  padding-top:calc(var(--safe-top) + 16px);
+  padding-bottom:calc(var(--safe-bot) + 80px);
+}
+.panel-title{font-size:1rem;font-weight:500;margin-bottom:14px;}
+
+/* CAT MANAGER */
+.cat-list-ui{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
+.cat-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r3);background:var(--surface2);border:1px solid var(--border);}
+.cat-swatch{width:14px;height:14px;border-radius:50%;flex-shrink:0;}
+.cat-name-lbl{flex:1;font-size:.85rem;font-weight:500;}
+.cat-del{
+  width:22px;height:22px;border:none;background:transparent;color:var(--text-light);
+  cursor:pointer;font-size:.9rem;border-radius:4px;transition:background .1s,color .1s;
+  display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;
+}
+.cat-del:active{background:var(--sun-bg);color:var(--sun);}
+.subsection{font-size:.78rem;font-weight:500;color:var(--text-sub);margin-bottom:8px;}
+.color-pick-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.cp{
+  width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;
+  transition:transform .1s,border-color .1s;-webkit-tap-highlight-color:transparent;
+}
+.cp:active{transform:scale(1.1);}
+.cp.sel{border-color:var(--text);}
+.add-cat-form{display:flex;gap:8px;align-items:center;}
+
+/* MODAL */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;
+  display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .2s;
+}
+@media(min-width:600px){.overlay{align-items:center;justify-content:center;}}
+.overlay.open{opacity:1;pointer-events:auto;}
+.modal{
+  background:var(--surface);border-radius:var(--r) var(--r) 0 0;
+  width:100%;max-width:480px;max-height:90vh;overflow-y:auto;
+  transform:translateY(40px);transition:transform .25s;
+  padding-bottom:calc(16px + var(--safe-bot));
+}
+@media(min-width:600px){.modal{border-radius:var(--r);max-height:85vh;}}
+.overlay.open .modal{transform:translateY(0);}
+.modal-drag{width:40px;height:4px;border-radius:2px;background:var(--border2);margin:10px auto 0;}
+@media(min-width:600px){.modal-drag{display:none;}}
+.modal-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px 10px;border-bottom:1px solid var(--border);
+}
+.modal-title{font-size:.95rem;font-weight:500;}
+.modal-close{
+  width:28px;height:28px;border:none;background:transparent;color:var(--text-sub);
+  cursor:pointer;font-size:1.1rem;border-radius:6px;
+  display:flex;align-items:center;justify-content:center;transition:background .1s;
+}
+.modal-close:active{background:var(--surface2);}
+.modal-body{padding:16px;}
+.fg{margin-bottom:12px;}
+.flabel{display:block;font-size:.75rem;color:var(--text-sub);font-weight:500;margin-bottom:5px;}
+.finput,.fselect,.ftextarea{
+  width:100%;border:1px solid var(--border);border-radius:var(--r3);
+  background:var(--surface2);color:var(--text);font-family:'Noto Sans JP',sans-serif;
+  font-size:.88rem;padding:9px 11px;outline:none;transition:border-color .15s,background .15s;
+  appearance:none;
+  -webkit-appearance:none;
+}
+.finput:focus,.fselect:focus,.ftextarea:focus{border-color:var(--accent);background:var(--surface);}
+.ftextarea{resize:vertical;min-height:72px;}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.notif-opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+.notif-chip{
+  height:28px;padding:0 10px;border:1px solid var(--border);border-radius:20px;
+  background:transparent;cursor:pointer;font-size:.75rem;color:var(--text-sub);
+  font-family:'Noto Sans JP',sans-serif;transition:all .1s;-webkit-tap-highlight-color:transparent;
+}
+.notif-chip.active{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:500;}
+.modal-footer{
+  display:flex;gap:10px;justify-content:flex-end;
+  padding:12px 16px 0;border-top:1px solid var(--border);
+}
+.btn-cancel{
+  height:38px;padding:0 16px;border:1px solid var(--border);border-radius:var(--r3);
+  background:transparent;color:var(--text-sub);cursor:pointer;font-size:.85rem;
+  font-family:'Noto Sans JP',sans-serif;transition:background .15s;
+}
+.btn-cancel:active{background:var(--surface2);}
+.btn-save{
+  height:38px;padding:0 20px;border:none;border-radius:var(--r3);background:var(--accent);
+  color:#fff;cursor:pointer;font-size:.85rem;font-family:'Noto Sans JP',sans-serif;
+  transition:opacity .15s;
+}
+.btn-save:active{opacity:.8;}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:calc(80px + var(--safe-bot));left:50%;
+  transform:translateX(-50%) translateY(60px);
+  background:var(--today-fill);color:var(--today-text);padding:10px 20px;
+  border-radius:var(--r2);font-size:.82rem;z-index:2000;
+  transition:transform .25s;pointer-events:none;white-space:nowrap;box-shadow:var(--sh2);
+}
+.toast.show{transform:translateX(-50%) translateY(0);}
+
+/* NOTIF BANNER */
+.notif-banner{
+  position:fixed;top:calc(var(--safe-top) + 8px);left:12px;right:12px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  box-shadow:var(--sh2);padding:12px 14px;z-index:3000;
+  transform:translateY(-140%);transition:transform .3s;
+}
+.notif-banner.show{transform:translateY(0);}
+.nb-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.nb-icon{font-size:1rem;}
+.nb-app{font-size:.7rem;font-weight:500;color:var(--text-sub);flex:1;}
+.nb-close{width:20px;height:20px;border:none;background:transparent;color:var(--text-sub);cursor:pointer;font-size:.9rem;}
+.nb-title{font-size:.88rem;font-weight:500;}
+.nb-body{font-size:.78rem;color:var(--text-sub);margin-top:2px;}
+
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* DESKTOP */
+@media(min-width:700px){
+  .scroll-area{display:grid;grid-template-columns:1fr 300px;gap:12px;padding:0 12px 16px;overflow:auto;}
+  .scroll-inner{padding:0;}
+  .side-col{display:flex;flex-direction:column;}
+  .bottom-nav{display:none!important;}
+  .fab{display:none!important;}
+  .mobile-only{display:none!important;}
+}
+@media(max-width:699px){
+  .bottom-nav{display:flex;}
+  .fab{display:flex;}
+  .desktop-only{display:none!important;}
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP HEADER -->
+  <div class="top-header">
+    <span class="header-title">📅 カレンダー</span>
+    <button class="hbtn" id="searchToggle" title="検索">🔍</button>
+    <button class="hbtn desktop-only" id="addTopBtn">＋</button>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="search-bar" id="searchBar">
+    <div class="search-inner">
+      <span class="si-icon">🔍</span>
+      <input class="search-input" id="searchInput" type="search" placeholder="予定を検索...">
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <!-- SCROLL AREA -->
+  <div class="scroll-area">
+    <!-- MAIN COL -->
+    <div class="scroll-inner">
+      <div class="nav-row">
+        <button class="nav-btn" id="prevBtn">‹</button>
+        <button class="nav-btn" id="nextBtn">›</button>
+        <div class="month-label" id="monthLabel"></div>
+        <button class="today-pill" id="todayBtn">今日</button>
+      </div>
+      <div class="view-tabs">
+        <button class="vtab active" data-v="month">月</button>
+        <button class="vtab" data-v="week">週</button>
+      </div>
+      <!-- MONTH -->
+      <div class="cal-card" id="monthView">
+        <div class="dow-row">
+          <div class="dow-lbl s">日</div><div class="dow-lbl">月</div><div class="dow-lbl">火</div>
+          <div class="dow-lbl">水</div><div class="dow-lbl">木</div><div class="dow-lbl">金</div>
+          <div class="dow-lbl sa">土</div>
+        </div>
+        <div class="days-grid" id="daysGrid"></div>
+      </div>
+      <!-- WEEK -->
+      <div class="week-card" id="weekView">
+        <div class="week-head" id="weekHead"></div>
+        <div class="week-body" id="weekBody"></div>
+      </div>
+      <!-- DAY EVENTS -->
+      <div class="day-card">
+        <div class="day-card-header">
+          <div class="day-card-date" id="dayCardDate">—</div>
+          <div id="dayCardHoli" class="day-card-holi" style="display:none;"></div>
+          <button class="add-ev-btn" id="addEvBtn">＋ 追加</button>
+        </div>
+        <div class="ev-list" id="evList"><div class="no-ev">日付を選んでください</div></div>
+      </div>
+    </div>
+
+    <!-- SIDE COL (desktop only) -->
+    <div class="side-col desktop-only">
+      <div class="section-card">
+        <div class="section-label">今後の予定</div>
+        <div class="up-list" id="upListD"><div class="no-ev">予定はありません</div></div>
+      </div>
+      <div class="section-card">
+        <div class="section-label">カテゴリ管理</div>
+        <div class="cat-list-ui" id="catListD"></div>
+        <div class="subsection">新しいカテゴリ</div>
+        <div class="color-pick-row" id="catColorPickD"></div>
+        <div class="add-cat-form">
+          <input class="finput" id="catNameInputD" type="text" placeholder="カテゴリ名">
+          <button class="btn-save" id="addCatBtnD" style="height:38px;padding:0 12px;white-space:nowrap;">追加</button>
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-label">テーマ</div>
+        <div class="theme-swatches" id="swatchesD"></div>
+      </div>
+      <div class="section-card">
+        <div class="section-label">通知</div>
+        <p style="font-size:.8rem;color:var(--text-sub);line-height:1.6;margin-bottom:10px;">予定追加時に通知タイミングを設定できます。ブラウザの通知許可が必要です。</p>
+        <button class="btn-save" style="width:100%;" id="reqNotifBtnD">通知を許可する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV (mobile) -->
+  <nav class="bottom-nav">
+    <div class="bnav-items">
+      <button class="bnav-item active" data-tab="cal"><span class="bnav-icon">📅</span>カレンダー</button>
+      <button class="bnav-item" data-tab="upcoming"><span class="bnav-icon">📋</span>予定一覧</button>
+      <button class="bnav-item" data-tab="cat"><span class="bnav-icon">🏷</span>カテゴリ</button>
+      <button class="bnav-item" data-tab="settings"><span class="bnav-icon">⚙️</span>設定</button>
+    </div>
+  </nav>
+
+  <!-- FAB -->
+  <button class="fab" id="fab">＋</button>
+</div>
+
+<!-- MOBILE PANELS -->
+<div class="m-panel" id="panel-upcoming">
+  <div class="panel-title">今後の予定</div>
+  <div class="up-list" id="upListM"><div class="no-ev">予定はありません</div></div>
+</div>
+
+<div class="m-panel" id="panel-cat">
+  <div class="panel-title">カテゴリ管理</div>
+  <div class="cat-list-ui" id="catListM"></div>
+  <div class="subsection">新しいカテゴリ</div>
+  <div class="color-pick-row" id="catColorPickM"></div>
+  <div class="add-cat-form" style="margin-bottom:4px;">
+    <input class="finput" id="catNameInputM" type="text" placeholder="カテゴリ名">
+    <button class="btn-save" id="addCatBtnM" style="height:38px;padding:0 12px;white-space:nowrap;">追加</button>
+  </div>
+</div>
+
+<div class="m-panel" id="panel-settings">
+  <div class="panel-title">設定</div>
+  <div class="section-card" style="margin-bottom:12px;">
+    <div class="section-label">テーマ</div>
+    <div class="theme-swatches" id="swatchesM"></div>
+  </div>
+  <div class="section-card">
+    <div class="section-label">通知</div>
+    <p style="font-size:.82rem;color:var(--text-sub);margin-bottom:10px;line-height:1.6;">予定追加時に通知タイミングを設定できます。ブラウザの通知許可が必要です。</p>
+    <button class="btn-save" style="width:100%;" id="reqNotifBtnM">通知を許可する</button>
+  </div>
+</div>
+
+<!-- EVENT MODAL -->
+<div class="overlay" id="evOverlay">
+  <div class="modal">
+    <div class="modal-drag"></div>
+    <div class="modal-head">
+      <div class="modal-title" id="evModalTitle">予定を追加</div>
+      <button class="modal-close" id="evClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fg"><label class="flabel">タイトル *</label><input class="finput" id="evTitle" type="text" placeholder="予定のタイトル"></div>
+      <div class="fg"><label class="flabel">日付 *</label><input class="finput" id="evDate" type="date"></div>
+      <div class="frow fg">
+        <div><label class="flabel">開始時間</label><input class="finput" id="evStart" type="time"></div>
+        <div><label class="flabel">終了時間</label><input class="finput" id="evEnd" type="time"></div>
+      </div>
+      <div class="fg"><label class="flabel">カテゴリ</label><select class="fselect" id="evCat"></select></div>
+      <div class="fg">
+        <label class="flabel">通知タイミング</label>
+        <div class="notif-opts">
+          <button class="notif-chip active" data-min="0">なし</button>
+          <button class="notif-chip" data-min="5">5分前</button>
+          <button class="notif-chip" data-min="15">15分前</button>
+          <button class="notif-chip" data-min="30">30分前</button>
+          <button class="notif-chip" data-min="60">1時間前</button>
+          <button class="notif-chip" data-min="1440">前日</button>
+        </div>
+      </div>
+      <div class="fg"><label class="flabel">繰り返し</label>
+        <select class="fselect" id="evRepeat">
+          <option value="none">なし</option><option value="daily">毎日</option>
+          <option value="weekly">毎週</option><option value="monthly">毎月</option><option value="yearly">毎年</option>
+        </select>
+      </div>
+      <div class="fg"><label class="flabel">メモ</label><textarea class="ftextarea" id="evNote" placeholder="メモ..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="evCancelBtn">キャンセル</button>
+      <button class="btn-save" id="evSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST & NOTIF BANNER -->
+<div class="toast" id="toast"></div>
+<div class="notif-banner" id="notifBanner">
+  <div class="nb-head"><span class="nb-icon">📅</span><span class="nb-app">カレンダー</span><button class="nb-close" id="nbClose">✕</button></div>
+  <div class="nb-title" id="nbTitle"></div>
+  <div class="nb-body" id="nbBody"></div>
+</div>
+
+<script>
+// ===== HOLIDAYS =====
+const HOLIDAYS={
+  '2024-1-1':'元日','2024-1-8':'成人の日','2024-2-11':'建国記念の日','2024-2-12':'振替休日',
+  '2024-2-23':'天皇誕生日','2024-3-20':'春分の日','2024-4-29':'昭和の日','2024-5-3':'憲法記念日',
+  '2024-5-4':'みどりの日','2024-5-5':'こどもの日','2024-5-6':'振替休日','2024-7-15':'海の日',
+  '2024-8-11':'山の日','2024-8-12':'振替休日','2024-9-16':'敬老の日','2024-9-22':'秋分の日',
+  '2024-9-23':'振替休日','2024-10-14':'スポーツの日','2024-11-3':'文化の日','2024-11-4':'振替休日',
+  '2024-11-23':'勤労感謝の日',
+  '2025-1-1':'元日','2025-1-13':'成人の日','2025-2-11':'建国記念の日','2025-2-23':'天皇誕生日',
+  '2025-2-24':'振替休日','2025-3-20':'春分の日','2025-4-29':'昭和の日','2025-5-3':'憲法記念日',
+  '2025-5-4':'みどりの日','2025-5-5':'こどもの日','2025-5-6':'振替休日','2025-7-21':'海の日',
+  '2025-8-11':'山の日','2025-9-15':'敬老の日','2025-9-23':'秋分の日','2025-10-13':'スポーツの日',
+  '2025-11-3':'文化の日','2025-11-23':'勤労感謝の日','2025-11-24':'振替休日',
+  '2026-1-1':'元日','2026-1-12':'成人の日','2026-2-11':'建国記念の日','2026-2-23':'天皇誕生日',
+  '2026-3-20':'春分の日','2026-4-29':'昭和の日','2026-5-3':'憲法記念日','2026-5-4':'みどりの日',
+  '2026-5-5':'こどもの日','2026-5-6':'振替休日','2026-7-20':'海の日','2026-8-11':'山の日',
+  '2026-9-21':'敬老の日','2026-9-23':'秋分の日','2026-10-12':'スポーツの日',
+  '2026-11-3':'文化の日','2026-11-23':'勤労感謝の日',
+};
+
+const DEFAULT_CATS=[
+  {id:'c1',name:'仕事',color:'#1e88e5'},
+  {id:'c2',name:'個人',color:'#43a047'},
+  {id:'c3',name:'重要',color:'#e53935'},
+  {id:'c4',name:'学校',color:'#fb8c00'},
+  {id:'c5',name:'趣味',color:'#8e24aa'},
+  {id:'c6',name:'記念日',color:'#d81b60'},
+];
+const PRESET_COLORS=['#e53935','#e91e63','#9c27b0','#3f51b5','#1e88e5','#00acc1','#43a047','#fb8c00','#795548','#607d8b'];
+const THEMES=[
+  {id:'',color:'#f4f2ee',label:'ライト'},
+  {id:'dark',color:'#222',label:'ダーク'},
+  {id:'green',color:'#2e7d32',label:'グリーン'},
+  {id:'indigo',color:'#3949ab',label:'インディゴ'},
+];
+
+function LS(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def;}catch{return def;}}
+function LS_set(k,v){localStorage.setItem(k,JSON.stringify(v));}
+
+let events=LS('cal_events',[]);
+let cats=LS('cal_cats',DEFAULT_CATS);
+let curTheme=LS('cal_theme','');
+let selCatColor=PRESET_COLORS[4];
+let editingId=null;
+let notifMin=0;
+let notifTimers=[];
+
+const now=new Date();
+let cur={y:now.getFullYear(),m:now.getMonth()};
+let sel={y:now.getFullYear(),m:now.getMonth(),d:now.getDate()};
+let curView='month';
+let weekStart=getWS(now);
+
+function hkey(y,m,d){return `${y}-${m+1}-${d}`;}
+function dkey(ds){const d=new Date(ds);return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;}
+function getWS(d){const dt=new Date(d);dt.setDate(dt.getDate()-dt.getDay());dt.setHours(0,0,0,0);return dt;}
+function catById(id){return cats.find(c=>c.id===id)||cats[0]||{name:'なし',color:'#888'};}
+
+function getEvs(y,m,d){
+  const key=hkey(y,m,d);const dt=new Date(y,m,d);
+  return events.filter(ev=>{
+    if(!ev.repeat||ev.repeat==='none') return dkey(ev.date)===key;
+    const ed=new Date(ev.date);if(dt<ed) return false;
+    if(ev.repeat==='daily') return true;
+    if(ev.repeat==='weekly') return ed.getDay()===dt.getDay();
+    if(ev.repeat==='monthly') return ed.getDate()===d;
+    if(ev.repeat==='yearly') return ed.getMonth()===m&&ed.getDate()===d;
+    return false;
+  });
+}
+
+// ===== MONTH RENDER =====
+function renderMonth(){
+  const{y,m}=cur;
+  document.getElementById('monthLabel').textContent=`${y} / ${String(m+1).padStart(2,'0')}`;
+  const grid=document.getElementById('daysGrid');grid.innerHTML='';
+  const fw=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),dip=new Date(y,m,0).getDate();
+  for(let i=0;i<fw;i++) grid.appendChild(mkCell(y,m-1,dip-fw+1+i,i%7,true));
+  for(let d=1;d<=dim;d++) grid.appendChild(mkCell(y,m,d,new Date(y,m,d).getDay(),false));
+  const tot=fw+dim,rem=tot%7===0?0:7-(tot%7);
+  for(let i=1;i<=rem;i++) grid.appendChild(mkCell(y,m+1,i,(tot+i-1)%7,true));
+}
+
+function mkCell(y,m,d,dow,isOther){
+  const el=document.createElement('div');
+  let cls='dc';
+  if(isOther) cls+=' other';
+  if(dow===0) cls+=' sun-c';
+  if(dow===6) cls+=' sat-c';
+  const isTod=!isOther&&y===now.getFullYear()&&m===now.getMonth()&&d===now.getDate();
+  if(isTod) cls+=' tod';
+  if(sel&&sel.y===y&&sel.m===m&&sel.d===d&&!isTod) cls+=' sel';
+  el.className=cls;
+  const dn=document.createElement('div');dn.className='dn';dn.textContent=d;el.appendChild(dn);
+  const evs=getEvs(y,m,d);
+  if(evs.length){
+    const dots=document.createElement('div');dots.className='edots';
+    evs.slice(0,4).forEach(ev=>{const dot=document.createElement('div');dot.className='edot';dot.style.background=catById(ev.catId).color;dots.appendChild(dot);});
+    el.appendChild(dots);
+  }
+  if(HOLIDAYS[hkey(y,m,d)]&&!isOther){const mk=document.createElement('div');mk.className='holi-mark';el.appendChild(mk);}
+  el.addEventListener('click',()=>{sel={y,m,d};renderMonth();renderDay();});
+  return el;
+}
+
+// ===== WEEK RENDER =====
+function renderWeek(){
+  const end=new Date(weekStart);end.setDate(end.getDate()+6);
+  document.getElementById('monthLabel').textContent=`${weekStart.getMonth()+1}/${weekStart.getDate()} — ${end.getMonth()+1}/${end.getDate()}`;
+  const head=document.getElementById('weekHead'),body=document.getElementById('weekBody');
+  head.innerHTML='';body.innerHTML='';
+  const WD=['日','月','火','水','木','金','土'];
+  head.appendChild(document.createElement('div'));
+  for(let i=0;i<7;i++){
+    const d=new Date(weekStart);d.setDate(d.getDate()+i);
+    const isTod=d.toDateString()===now.toDateString();
+    const dh=document.createElement('div');
+    dh.className='wh-day'+(isTod?' wh-tod':'');
+    dh.textContent=`${WD[d.getDay()]} ${d.getDate()}`;head.appendChild(dh);
+  }
+  const tc=document.createElement('div');tc.className='wtime-col';
+  for(let h=0;h<24;h++){const s=document.createElement('div');s.className='wtime-slot';s.textContent=`${String(h).padStart(2,'0')}:00`;tc.appendChild(s);}
+  body.appendChild(tc);
+  for(let i=0;i<7;i++){
+    const d=new Date(weekStart);d.setDate(d.getDate()+i);
+    const col=document.createElement('div');col.className='wday-col';
+    const dayEvs=getEvs(d.getFullYear(),d.getMonth(),d.getDate());
+    for(let h=0;h<24;h++){
+      const slot=document.createElement('div');slot.className='whour';
+      dayEvs.forEach(ev=>{
+        if(!ev.startTime) return;
+        if(parseInt(ev.startTime.split(':')[0])===h){
+          const blk=document.createElement('div');blk.className='wev';
+          blk.style.background=catById(ev.catId).color;blk.textContent=ev.title;slot.appendChild(blk);
+        }
+      });
+      slot.addEventListener('click',()=>{
+        sel={y:d.getFullYear(),m:d.getMonth(),d:d.getDate()};
+        openEvModal(null,`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+      });
+      col.appendChild(slot);
+    }
+    body.appendChild(col);
+  }
+}
+
+// ===== DAY EVENTS =====
+function renderDay(){
+  if(!sel) return;
+  const{y,m,d}=sel;
+  const WFULL=['日曜日','月曜日','火曜日','水曜日','木曜日','金曜日','土曜日'];
+  const dow=new Date(y,m,d).getDay();
+  document.getElementById('dayCardDate').textContent=`${y}年${m+1}月${d}日（${WFULL[dow]}）`;
+  const hol=HOLIDAYS[hkey(y,m,d)];
+  const hb=document.getElementById('dayCardHoli');
+  hb.style.display=hol?'':'none';hb.textContent=hol?'🎌 '+hol:'';
+  const dayEvs=getEvs(y,m,d).sort((a,b)=>(a.startTime||'99:99').localeCompare(b.startTime||'99:99'));
+  const list=document.getElementById('evList');list.innerHTML='';
+  if(!dayEvs.length){list.innerHTML='<div class="no-ev">予定はありません</div>';return;}
+  dayEvs.forEach(ev=>{
+    const cat=catById(ev.catId);
+    const item=document.createElement('div');item.className='ev-item';
+    const bar=document.createElement('div');bar.className='ev-bar';bar.style.background=cat.color;
+    const bd=document.createElement('div');bd.className='ev-body';
+    const ts=ev.startTime?(ev.endTime?`${ev.startTime} 〜 ${ev.endTime}`:ev.startTime):'終日';
+    bd.innerHTML=`<div class="ev-title">${ev.title}</div><div class="ev-meta">${ts}　${cat.name}</div>`;
+    if(ev.note) bd.innerHTML+=`<div class="ev-note">${ev.note}</div>`;
+    bd.addEventListener('click',()=>openEvModal(ev.id));
+    const del=document.createElement('button');del.className='ev-del';del.textContent='×';
+    del.addEventListener('click',e=>{e.stopPropagation();delEv(ev.id);});
+    item.appendChild(bar);item.appendChild(bd);item.appendChild(del);list.appendChild(item);
+  });
+}
+
+// ===== UPCOMING =====
+function renderUpcoming(...ids){
+  const targets=ids.length?ids:['upListD','upListM'];
+  targets.forEach(id=>{
+    const list=document.getElementById(id);if(!list) return;
+    list.innerHTML='';
+    const today=new Date();today.setHours(0,0,0,0);
+    const arr=[];
+    for(let i=0;i<60;i++){
+      const d=new Date(today);d.setDate(d.getDate()+i);
+      getEvs(d.getFullYear(),d.getMonth(),d.getDate()).forEach(ev=>arr.push({ev,date:d,di:i}));
+    }
+    arr.sort((a,b)=>a.di-b.di||(a.ev.startTime||'99:99').localeCompare(b.ev.startTime||'99:99'));
+    if(!arr.length){list.innerHTML='<div class="no-ev">予定はありません</div>';return;}
+    arr.slice(0,15).forEach(({ev,date,di})=>{
+      const cat=catById(ev.catId);
+      const item=document.createElement('div');item.className='up-item';
+      const badge=document.createElement('div');badge.className='up-badge';
+      badge.textContent=di===0?'今日':di===1?'明日':`${date.getMonth()+1}/${date.getDate()}`;
+      const dot=document.createElement('div');dot.className='up-dot';dot.style.background=cat.color;
+      const info=document.createElement('div');info.className='up-info';
+      info.innerHTML=`<div class="up-title">${ev.title}</div><div class="up-time">${ev.startTime||'終日'}　${cat.name}</div>`;
+      item.appendChild(badge);item.appendChild(dot);item.appendChild(info);list.appendChild(item);
+    });
+  });
+}
+
+// ===== CATEGORY UI =====
+function renderCats(...ids){
+  const targets=ids.length?ids:['catListD','catListM'];
+  targets.forEach(id=>{
+    const list=document.getElementById(id);if(!list) return;
+    list.innerHTML='';
+    cats.forEach(cat=>{
+      const row=document.createElement('div');row.className='cat-row';
+      const sw=document.createElement('div');sw.className='cat-swatch';sw.style.background=cat.color;
+      const nm=document.createElement('div');nm.className='cat-name-lbl';nm.textContent=cat.name;
+      const del=document.createElement('button');del.className='cat-del';del.textContent='×';
+      del.addEventListener('click',()=>{
+        if(cats.length<=1){showToast('最低1つのカテゴリが必要です');return;}
+        cats=cats.filter(c=>c.id!==cat.id);LS_set('cal_cats',cats);
+        renderCats();renderCatSelect();showToast('カテゴリを削除しました');
+      });
+      row.appendChild(sw);row.appendChild(nm);row.appendChild(del);list.appendChild(row);
+    });
+  });
+}
+
+function renderColorPick(containerId){
+  const el=document.getElementById(containerId);if(!el) return;
+  el.innerHTML='';
+  PRESET_COLORS.forEach(c=>{
+    const cp=document.createElement('div');cp.className='cp'+(c===selCatColor?' sel':'');
+    cp.style.background=c;
+    cp.addEventListener('click',()=>{
+      selCatColor=c;
+      document.querySelectorAll('.cp').forEach(x=>{
+        const bg=x.style.backgroundColor||x.style.background;
+        const hex=bg2hex(bg);
+        x.classList.toggle('sel',hex===c);
+      });
+    });
+    el.appendChild(cp);
+  });
+}
+function bg2hex(rgb){
+  const m=rgb.match(/\d+/g);if(!m||m.length<3) return rgb;
+  return '#'+m.slice(0,3).map(n=>parseInt(n).toString(16).padStart(2,'0')).join('');
+}
+
+function renderCatSelect(){
+  const sel2=document.getElementById('evCat');
+  const prev=sel2.value;sel2.innerHTML='';
+  cats.forEach(cat=>{const o=document.createElement('option');o.value=cat.id;o.textContent=cat.name;sel2.appendChild(o);});
+  if(cats.find(c=>c.id===prev)) sel2.value=prev;
+}
+
+function addCat(nameId,colorPick){
+  const nm=document.getElementById(nameId).value.trim();
+  if(!nm){showToast('カテゴリ名を入力してください');return;}
+  if(cats.find(c=>c.name===nm)){showToast('同じ名前のカテゴリがあります');return;}
+  cats.push({id:'c'+Date.now(),name:nm,color:selCatColor});
+  LS_set('cal_cats',cats);
+  document.getElementById(nameId).value='';
+  renderCats();renderCatSelect();
+  renderColorPick(colorPick);
+  showToast('カテゴリを追加しました');
+}
+
+// ===== THEME =====
+function renderTheme(...ids){
+  const targets=ids.length?ids:['swatchesD','swatchesM'];
+  targets.forEach(id=>{
+    const el=document.getElementById(id);if(!el) return;
+    el.innerHTML='';
+    THEMES.forEach(t=>{
+      const sw=document.createElement('div');
+      sw.className='swatch'+(curTheme===t.id?' active':'');
+      sw.style.background=t.color;if(t.id==='') sw.style.border='2px solid #ccc';
+      sw.title=t.label;
+      sw.addEventListener('click',()=>{
+        curTheme=t.id;document.documentElement.setAttribute('data-theme',t.id);
+        LS_set('cal_theme',t.id);renderTheme();
+      });
+      el.appendChild(sw);
+    });
+  });
+}
+
+// ===== MODAL =====
+function openEvModal(id=null,dateStr=null){
+  editingId=id;renderCatSelect();
+  document.getElementById('evModalTitle').textContent=id?'予定を編集':'予定を追加';
+  if(id){
+    const ev=events.find(e=>e.id===id);if(!ev) return;
+    document.getElementById('evTitle').value=ev.title;
+    document.getElementById('evDate').value=ev.date;
+    document.getElementById('evStart').value=ev.startTime||'';
+    document.getElementById('evEnd').value=ev.endTime||'';
+    document.getElementById('evCat').value=ev.catId||cats[0]?.id||'';
+    document.getElementById('evRepeat').value=ev.repeat||'none';
+    document.getElementById('evNote').value=ev.note||'';
+    notifMin=ev.notifMin||0;
+  } else {
+    document.getElementById('evTitle').value='';
+    if(sel&&!dateStr) dateStr=`${sel.y}-${String(sel.m+1).padStart(2,'0')}-${String(sel.d).padStart(2,'0')}`;
+    document.getElementById('evDate').value=dateStr||'';
+    document.getElementById('evStart').value='';
+    document.getElementById('evEnd').value='';
+    document.getElementById('evCat').value=cats[0]?.id||'';
+    document.getElementById('evRepeat').value='none';
+    document.getElementById('evNote').value='';
+    notifMin=0;
+  }
+  document.querySelectorAll('.notif-chip').forEach(c=>c.classList.toggle('active',parseInt(c.dataset.min)===notifMin));
+  document.getElementById('evOverlay').classList.add('open');
+  setTimeout(()=>document.getElementById('evTitle').focus(),300);
+}
+function closeEvModal(){document.getElementById('evOverlay').classList.remove('open');editingId=null;}
+
+function saveEv(){
+  const title=document.getElementById('evTitle').value.trim();
+  const date=document.getElementById('evDate').value;
+  if(!title){showToast('タイトルを入力してください');return;}
+  if(!date){showToast('日付を入力してください');return;}
+  const ev={
+    id:editingId||Date.now().toString(),title,date,
+    startTime:document.getElementById('evStart').value,
+    endTime:document.getElementById('evEnd').value,
+    catId:document.getElementById('evCat').value,
+    repeat:document.getElementById('evRepeat').value,
+    note:document.getElementById('evNote').value.trim(),
+    notifMin,
+  };
+  if(editingId){const i=events.findIndex(e=>e.id===editingId);if(i>=0) events[i]=ev;}
+  else events.push(ev);
+  LS_set('cal_events',events);
+  closeEvModal();renderMonth();renderDay();renderUpcoming();
+  scheduleNotif(ev);
+  showToast(editingId?'予定を更新しました':'予定を追加しました');
+}
+
+function delEv(id){
+  events=events.filter(e=>e.id!==id);LS_set('cal_events',events);
+  renderMonth();renderDay();renderUpcoming();showToast('予定を削除しました');
+}
+
+// ===== NOTIFICATIONS =====
+async function requestNotif(){
+  if(!('Notification' in window)){showToast('このブラウザは通知をサポートしていません');return;}
+  const p=await Notification.requestPermission();
+  showToast(p==='granted'?'通知が許可されました！':'通知が拒否されました');
+}
+function scheduleNotif(ev){
+  if(!ev.notifMin||ev.notifMin===0||!ev.startTime) return;
+  if(!('Notification' in window)||Notification.permission!=='granted') return;
+  const evDate=new Date(ev.date);
+  const[h,mi]=ev.startTime.split(':').map(Number);
+  evDate.setHours(h,mi,0,0);
+  const notifTime=evDate.getTime()-ev.notifMin*60000;
+  const ms=notifTime-Date.now();
+  if(ms<=0) return;
+  const tid=setTimeout(()=>{
+    const cat=catById(ev.catId);
+    showInAppNotif(ev.title,`${ev.startTime} / ${cat.name}`);
+    if(Notification.permission==='granted') new Notification('📅 カレンダー',{body:`${ev.title}　${ev.startTime}`});
+  },ms);
+  notifTimers.push(tid);
+}
+function scheduleAll(){notifTimers.forEach(clearTimeout);notifTimers=[];events.forEach(ev=>scheduleNotif(ev));}
+function showInAppNotif(title,body){
+  document.getElementById('nbTitle').textContent=title;
+  document.getElementById('nbBody').textContent=body;
+  const b=document.getElementById('notifBanner');b.classList.add('show');
+  setTimeout(()=>b.classList.remove('show'),5000);
+}
+
+// ===== SEARCH =====
+function doSearch(q){
+  const box=document.getElementById('searchResults');
+  if(!q){box.classList.remove('open');return;}
+  const res=events.filter(e=>e.title.includes(q)||(e.note||'').includes(q));
+  if(!res.length){box.innerHTML='<div class="sr-item"><div class="sr-date">見つかりません</div></div>';box.classList.add('open');return;}
+  box.innerHTML='';
+  res.slice(0,8).forEach(ev=>{
+    const d=new Date(ev.date);const cat=catById(ev.catId);
+    const item=document.createElement('div');item.className='sr-item';
+    item.innerHTML=`<div class="sr-title" style="color:${cat.color}">${ev.title}</div><div class="sr-date">${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日　${ev.startTime||'終日'}</div>`;
+    item.addEventListener('click',()=>{
+      sel={y:d.getFullYear(),m:d.getMonth(),d:d.getDate()};cur={y:d.getFullYear(),m:d.getMonth()};
+      box.classList.remove('open');document.getElementById('searchInput').value='';
+      renderMonth();renderDay();switchTab('cal');
+    });
+    box.appendChild(item);
+  });
+  box.classList.add('open');
+}
+
+// ===== TOAST =====
+let toastTid;
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTid);toastTid=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ===== TABS =====
+const PANEL_IDS={upcoming:'panel-upcoming',cat:'panel-cat',settings:'panel-settings'};
+let curTab='cal';
+function switchTab(tab){
+  curTab=tab;
+  document.querySelectorAll('.bnav-item').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  Object.values(PANEL_IDS).forEach(pid=>document.getElementById(pid).style.display='none');
+  if(PANEL_IDS[tab]) document.getElementById(PANEL_IDS[tab]).style.display='block';
+  document.getElementById('fab').style.display=tab==='cal'?'flex':'none';
+  if(tab==='upcoming') renderUpcoming('upListM');
+  if(tab==='cat'){renderCats('catListM');renderColorPick('catColorPickM');}
+}
+
+// ===== VIEW =====
+function switchView(v){
+  curView=v;
+  document.querySelectorAll('.vtab').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
+  document.getElementById('monthView').style.display=v==='month'?'':'none';
+  document.getElementById('weekView').classList.toggle('open',v==='week');
+  if(v==='week') renderWeek(); else renderMonth();
+}
+
+// ===== EVENTS =====
+document.getElementById('prevBtn').addEventListener('click',()=>{
+  if(curView==='month'){cur.m--;if(cur.m<0){cur.m=11;cur.y--;}renderMonth();}
+  else{weekStart.setDate(weekStart.getDate()-7);renderWeek();}
+});
+document.getElementById('nextBtn').addEventListener('click',()=>{
+  if(curView==='month'){cur.m++;if(cur.m>11){cur.m=0;cur.y++;}renderMonth();}
+  else{weekStart.setDate(weekStart.getDate()+7);renderWeek();}
+});
+document.getElementById('todayBtn').addEventListener('click',()=>{
+  cur={y:now.getFullYear(),m:now.getMonth()};weekStart=getWS(now);
+  sel={y:now.getFullYear(),m:now.getMonth(),d:now.getDate()};
+  if(curView==='month') renderMonth(); else renderWeek();renderDay();
+});
+document.getElementById('addEvBtn').addEventListener('click',()=>openEvModal());
+document.getElementById('fab').addEventListener('click',()=>openEvModal());
+document.getElementById('addTopBtn')?.addEventListener('click',()=>openEvModal());
+document.getElementById('evClose').addEventListener('click',closeEvModal);
+document.getElementById('evCancelBtn').addEventListener('click',closeEvModal);
+document.getElementById('evSaveBtn').addEventListener('click',saveEv);
+document.getElementById('evOverlay').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEvModal();});
+document.querySelectorAll('.vtab').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.v)));
+document.querySelectorAll('.bnav-item').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+document.getElementById('searchToggle').addEventListener('click',()=>{
+  const sb=document.getElementById('searchBar');sb.classList.toggle('open');
+  if(sb.classList.contains('open')) document.getElementById('searchInput').focus();
+});
+document.getElementById('searchInput').addEventListener('input',e=>doSearch(e.target.value.trim()));
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.search-bar')&&!e.target.closest('#searchToggle'))
+    document.getElementById('searchResults').classList.remove('open');
+});
+document.querySelectorAll('.notif-chip').forEach(c=>c.addEventListener('click',()=>{
+  notifMin=parseInt(c.dataset.min);
+  document.querySelectorAll('.notif-chip').forEach(x=>x.classList.toggle('active',x===c));
+}));
+document.getElementById('reqNotifBtnD')?.addEventListener('click',requestNotif);
+document.getElementById('reqNotifBtnM')?.addEventListener('click',requestNotif);
+document.getElementById('nbClose').addEventListener('click',()=>document.getElementById('notifBanner').classList.remove('show'));
+document.getElementById('addCatBtnD')?.addEventListener('click',()=>addCat('catNameInputD','catColorPickD'));
+document.getElementById('addCatBtnM')?.addEventListener('click',()=>addCat('catNameInputM','catColorPickM'));
+
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+  if(e.key==='ArrowLeft') document.getElementById('prevBtn').click();
+  if(e.key==='ArrowRight') document.getElementById('nextBtn').click();
+  if(e.key==='t'||e.key==='T') document.getElementById('todayBtn').click();
+  if(e.key==='n'||e.key==='N') openEvModal();
+  if(e.key==='Escape') closeEvModal();
+});
+
+// ===== INIT =====
+document.documentElement.setAttribute('data-theme',curTheme);
+renderTheme();
+renderCats();renderCats('catListD');
+renderColorPick('catColorPickD');renderColorPick('catColorPickM');
+renderCatSelect();
+renderMonth();renderDay();renderUpcoming();
+scheduleAll();
+</script>
+</body>
+</html>
